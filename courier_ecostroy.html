@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoStroy Courier GPS</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#0d0f14;color:#e8eaf0;margin:0;padding:24px}
+.wrap{max-width:520px;margin:0 auto;background:#151820;border:1px solid #2e3550;border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+input,select,button{width:100%;box-sizing:border-box;padding:12px 14px;margin:8px 0;border-radius:10px;border:1px solid #2e3550;background:#0d0f14;color:#e8eaf0;font-size:15px}
+button{background:linear-gradient(135deg,#a0bd41,#37a488);border:none;color:#fff;font-weight:700;cursor:pointer}
+.small{font-size:12px;color:#8b93a8;line-height:1.5}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(160,189,65,.15);color:#a0bd41;font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 style="margin-top:0">EcoStroy Courier GPS</h2>
+  <div class="small">Эта страница отправляет координаты телефона в Firebase, а админка показывает их в разделе GPS Tracker.</div>
+  <input id="courierId" placeholder="ID / имя курьера">
+  <input id="courierPhone" placeholder="Телефон">
+  <select id="courierType">
+    <option value="courier">Курьер</option>
+    <option value="supplier">Поставщик</option>
+    <option value="car">Авто</option>
+  </select>
+  <button onclick="startGps()">Запустить GPS</button>
+  <div id="status" class="badge">Ожидание запуска</div>
+</div>
+<script>
+const FIREBASE_CONFIG = {
+  apiKey:            "PASTE_YOUR_API_KEY_HERE",
+  authDomain:        "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL:       "https://PASTE_YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+  projectId:         "PASTE_YOUR_PROJECT_ID",
+  storageBucket:     "PASTE_YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID",
+  appId:             "PASTE_YOUR_APP_ID"
+};
+const FB_PATH = 'ecostroy/gps/couriers';
+if (FIREBASE_CONFIG.apiKey.includes('PASTE')) {
+  document.getElementById('status').textContent = 'Заполните FIREBASE_CONFIG';
+} else {
+  firebase.initializeApp(FIREBASE_CONFIG);
+}
+let watchId = null;
+function setStatus(t){document.getElementById('status').textContent=t}
+function startGps(){
+  const id=(document.getElementById('courierId').value||'').trim();
+  const phone=(document.getElementById('courierPhone').value||'').trim();
+  const type=document.getElementById('courierType').value;
+  if(!id){ alert('Введите ID или имя курьера'); return; }
+  if(!navigator.geolocation){ alert('Geolocation не поддерживается'); return; }
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  setStatus('Запуск GPS...');
+  watchId = navigator.geolocation.watchPosition(pos => {
+    firebase.database().ref(FB_PATH + '/' + id).set({
+      name:id,
+      phone:phone,
+      type:type,
+      status:'active',
+      lat:pos.coords.latitude,
+      lng:pos.coords.longitude,
+      speed:Math.round((pos.coords.speed||0)*3.6),
+      battery:100,
+      updated:Date.now()
+    });
+    setStatus('Координаты отправляются: ' + new Date().toLocaleTimeString('ru-RU'));
+  }, err => {
+    setStatus('Ошибка GPS: ' + err.message);
+  }, {enableHighAccuracy:true, maximumAge:3000, timeout:10000});
+}
+</script>
+</body>
+</html>
